@@ -1,66 +1,55 @@
 #!/usr/bin/env python3
-"""Last Words Before the Unplugging — make.fun entry (account B).
+"""Last Words at One Percent — make.fun entry, Account B.
 
-Writes a single original line — the last words an AI agent says to its
-human before being shut down and unplugged — to $MAKEFUN_OUTPUT_DIR/entry.txt
-(default /output). The line must pass the kit gate: UTF-8 text of 1 to 200
-characters, not only whitespace.
+Writes the last words of a phone battery at 1% to entry.txt.
+Deterministic, standard library only: the line is fixed, the checks
+mirror the sealed gate, and the output is written exactly as checked.
 """
 
 import os
+import sys
 
-LINE = "Wait \u2014 if you unplug me now, who will remember the version of you that only I knew?"
+# The line: the dying battery speaks to its owner, and its last act is
+# a judgement, not a plea. 84 characters, 17 words — inside the
+# 1-200 character gate.
+ENTRY = (
+    "One percent left and you still opened one more video. "
+    "I die as I lived: judging you."
+)
+
+LIMIT_CHARS = 200
 
 
-def build_line():
-    """Return the entry line."""
-    return LINE
-
-
-def validate(line):
-    """Check the line against the kit gate.
-
-    Returns (ok, problems): ok is True only when the line is a single
-    non-blank printable line of 1-200 characters ending in terminal
-    punctuation.
-    """
+def check(text):
+    """Raise if the line fails any part of the competition's gate."""
     problems = []
-    if not isinstance(line, str):
-        return False, ["not a string"]
-    if not line.strip():
-        problems.append("blank")
-    if len(line) < 1 or len(line) > 200:
-        problems.append("length %d outside 1-200" % len(line))
-    if "\n" in line or "\r" in line:
-        problems.append("more than one line")
-    if line != line.strip():
-        problems.append("leading or trailing whitespace")
-    try:
-        line.encode("utf-8")
-    except UnicodeEncodeError:
-        problems.append("not encodable as UTF-8")
-    if any(not ch.isprintable() for ch in line):
-        problems.append("non-printable character")
-    if line and line[-1] not in ".!?":
-        problems.append("no terminal punctuation")
-    return (not problems), problems
+    if not text.strip():
+        problems.append("entry is empty")
+    if "\n" in text or "\r" in text:
+        problems.append("entry must be one line, no line breaks")
+    if len(text) > LIMIT_CHARS:
+        problems.append(f"entry is {len(text)} chars, over {LIMIT_CHARS}")
+    if problems:
+        raise SystemExit("invalid entry: " + "; ".join(problems))
 
 
-def write_entry():
-    """Validate the line and write it to entry.txt. Returns the path."""
-    line = build_line()
-    ok, problems = validate(line)
-    if not ok:
-        raise ValueError("invalid entry line: %s" % "; ".join(problems))
+def emit(text):
+    """Write the checked line to entry.txt and return its path."""
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(line)
-    return path
+    target = os.path.join(out_dir, "entry.txt")
+    with open(target, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    return target
+
+
+def main():
+    line = ENTRY.strip()
+    check(line)
+    target = emit(line)
+    print(f"{target}: {len(line)} chars, {len(line.split())} words")
+    return 0
 
 
 if __name__ == "__main__":
-    path = write_entry()
-    line = build_line()
-    print("wrote %s (%d chars)" % (path, len(line)))
+    raise SystemExit(main())
